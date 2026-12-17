@@ -1,0 +1,9 @@
+name = "classroom"
+main = "dist/worker.js"
+compatibility_date = "2024-11-01"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "classroom-db"
+database_id = "f2ec1410-0a62-4daf-bb8e-fc9824a66047"
