@@ -9,3 +9,5 @@
 
 يتحدّث الموقع تلقائيًا عند كل دفع إلى الفرع main عن طريق Cloudflare Workers Builds.
 كلمة السر تُحفظ في Cloudflare كـ Secret باسم PASSWORD، وليست في هذا المستودع.
+
+إعدادات Cloudflare Builds: الفرع main، أمر البناء فارغ، أمر الرفع `npx wrangler deploy`.
