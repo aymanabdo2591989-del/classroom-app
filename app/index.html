@@ -471,7 +471,7 @@ V.grades=()=>{
   return `<div class="bar"><h2>الدرجات والتقييمات</h2>
    <select id="term" aria-label="الفترة الدراسية">${topt(T,'الفترة ')}</select>
    ${all.length?`<select id="gshow" aria-label="الأعمدة المعروضة"><option value="">عرض كل الأعمدة (${all.length})</option>${tys.map(t=>`<option${t===ui.gshow?' selected':''}>${esc(t)}</option>`).join('')}</select>`:''}
-   <button class="btn" data-act="mkCols">أعمدة غرس للفترة</button><button class="btn pri" data-act="newAsm">عمود جديد</button></div>
+   <button class="btn" data-act="mkCols">أعمدة غرس للفترة</button>${all.length?'<button class="btn" data-act="gPrint">طباعة الدرجات</button>':''}<button class="btn pri" data-act="newAsm">عمود جديد</button></div>
   ${as.length?`<p class="muted small" style="margin-top:-6px">اكتب الدرجة في الخانة وتُحفظ تلقائيًا. اضغط اسم التقييم لتعديله. «نسخ للأسفل» تعبّي الخانات الفارغة في العمود بأول درجة مكتوبة فيه، و Ctrl+D تنسخ الدرجة من الخانة اللي فوق.</p>
   <div class="scroll tbl gwrap"><table class="gt"><thead>${gHead(c,T,as)}</thead><tbody>
   ${ss.map(s=>{const cells=as.map(a=>{const v=a.scores?.[s.id],g=GS.has(a.id)?' class="gs"':'';if(a.weeks){const w=a.wk?.[s.id]||[];return Array.from({length:a.weeks},(_,i)=>`<td${i?'':g}><input class="gi wi num" inputmode="decimal" data-asm="${esc(a.id)}" data-sid="${esc(s.id)}" data-w="${i}" value="${esc(w[i]??'')}" aria-label="${esc(s.name)} - ${esc(GSH[a.type]||a.type)} - أسبوع ${WO[a.id]+i+1}"></td>`).join('')+`<td class="wtd"><b class="wt num" data-wt="${esc(a.id)}">${v??'—'}</b></td>`}
@@ -787,6 +787,8 @@ const A={
     if(ui.fumode==='card'&&!was&&FUK().every(x=>r[x]!=null)&&!(k==='b'&&v===-1))ui.fuIdx++;render()},
   bkNow:async()=>{await window.__site.now();toast('حُفظت نسخة اليوم');bkLoad()},
   bkRes:async(e,el)=>{const d=el.dataset.d;if(ui.confirm!=='bk'+d){ui.confirm='bk'+d;el.textContent='تأكيد الاسترجاع';el.classList.add('acc');return}ui.confirm='';el.textContent='جارٍ الاسترجاع…';await window.__site.restore(d);toast('تم الاسترجاع');render()},
+  gPrint:()=>{if(!dl){toast('التنزيل غير متاح في هذا العرض');return}gPrintDlg()},
+  gPrintGo:()=>{const s=$('gp_s').value,r=gPrintHtml(s);if(!r){toast('لا توجد أعمدة أسبوعية لهذا الاختيار');return}close();const lbl=$('gp_s')?.selectedOptions?.[0]?.text||'';saveHtml('درجات-'+C().name+'-'+(s==='all'?'كامل':s[0]==='b'?'أسابيع-'+s.slice(1)+'-'+(+s.slice(1)+3):'أسبوع-'+s.slice(1)),r.html,r.land||s==='all')},
   fumode:(e,el)=>{ui.fumode=el.dataset.k;render()},
   fuNav:(e,el)=>{ui.fuIdx+=+el.dataset.d;render()},
   fuGo:(e,el)=>{ui.fuIdx=+el.dataset.i;render()},
@@ -857,8 +859,28 @@ const A={
   dlAll:()=>{const c=C(),ss=studs(c);if(!ss.length)return;const keep=ui.sid;const body=ss.map(s=>{ui.sid=s.id;return repStudent(c,s)}).join('<div style="page-break-after:always;height:24px"></div>');ui.sid=keep;
     saveHtml('تقارير-طلاب-'+c.name,body)},
 };
-function saveHtml(nm,p){const css=[...document.styleSheets].flatMap(s=>{try{return [...s.cssRules].map(r=>r.cssText)}catch{return []}}).filter(t=>/\.paper|\.mgrid|\.pos|\.neg|\.scroll/.test(t)).join('\n');
-  save(nm.replace(/[\\/:*?"<>|]/g,'-')+'.html',`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${esc(nm)}</title><style>body{font-family:Tahoma,Arial,sans-serif;margin:0;padding:16px;background:#fff}${css}.pb{display:block;margin:0 auto 14px;padding:10px 24px;font:inherit;font-size:16px;cursor:pointer}@media print{.pb{display:none}body{padding:0}.paper{border:0}@page{size:A4;margin:12mm}}</style></head><body><button class="pb" onclick="print()">طباعة</button>${p}</body></html>`)}
+function gPrintHtml(scope){const c=C(),ss=studs(c),T=curTerm();const ti=t=>{const i=ATY.indexOf(t);return i<0?99:i};
+  const as=asmOf(c.id,T).slice().sort((x,y)=>ti(x.type)-ti(y.type)||(x.ord??99)-(y.ord??99)||(x.date||'').localeCompare(y.date||''));
+  const G=[];for(const a of as){const l=G[G.length-1];if(l&&l.t===a.type)l.a.push(a);else G.push({t:a.type,a:[a]})}
+  let lo=1,hi=99,ttl='كشف الدرجات الكامل';if(scope[0]==='b'){lo=+scope.slice(1);hi=lo+3;ttl=`كشف الدرجات · الأسابيع ${lo} إلى ${hi}`}else if(scope[0]==='w'){lo=hi=+scope.slice(1);ttl=`كشف الدرجات · الأسبوع ${lo}`}
+  const cols=[];for(const g of G){let o=0,first=true;for(const a of g.a){if(a.weeks){for(let w=0;w<a.weeks;w++){const n=o+w+1;if(n>=lo&&n<=hi){cols.push({g,a,w,lbl:'أ'+n,gs:first});first=false}}
+      if(scope==='all'||(scope[0]==='b'&&o+1>=lo&&o+a.weeks<=hi)){cols.push({g,a,tot:1,lbl:'مج '+(g.a.indexOf(a)+1),gs:first});first=false}o+=a.weeks}
+    else if(scope==='all'){cols.push({g,a,lbl:g.a.length>1?String(g.a.indexOf(a)+1):a.title,gs:first});first=false}}}
+  if(!cols.length)return null;
+  const grp=[];for(const x of cols){const l=grp[grp.length-1];if(l&&l.g===x.g)l.n++;else grp.push({g:x.g,n:1})}
+  const val=(x,s)=>{if(x.tot||!x.a.weeks)return x.a.scores?.[s.id]??'';return x.a.wk?.[s.id]?.[x.w]??''};
+  const full=scope==='all';
+  return {land:cols.length>8,html:`<div class="paper wide">${head(c,ttl+' · الفترة '+TN[T])}
+  <table><thead><tr><th rowspan="2">#</th><th rowspan="2">الطالب</th>${grp.map(g=>`<th colspan="${g.n}" class="gsx">${esc(GSH[g.g.t]||g.g.t)}</th>`).join('')}${full?'<th rowspan="2" class="gsx">المعدل</th><th rowspan="2">المستوى</th>':''}</tr>
+  <tr>${cols.map(x=>`<th class="${x.gs?'gsx ':''}${x.tot?'tot':''}">${esc(x.lbl)}${x.tot||!x.a.weeks?`<br><small>/${x.a.max}</small>`:`<br><small>/${x.a.max/x.a.weeks}</small>`}</th>`).join('')}</tr></thead>
+  <tbody>${ss.map((s,i)=>{const p=full?gradeOf(c,s.id,T).gp:null;return `<tr><td>${i+1}</td><td>${esc(s.name)}</td>${cols.map(x=>`<td class="${x.gs?'gsx ':''}${x.tot?'tot':''}">${esc(val(x,s))}</td>`).join('')}${full?`<td class="gsx"><b>${p==null?'':p+'%'}</b></td><td>${p==null?'':LEVEL(p)}</td>`:''}</tr>`}).join('')}</tbody></table>
+  <div class="sig"><span>توقيع المعلم: ..................</span><span>رئيس القسم: ..................</span></div></div>`}}
+function gPrintDlg(){const opts=[['all','الكشف الكامل (كل الأعمدة)'],['b1','الأسابيع 1 إلى 4'],['b5','الأسابيع 5 إلى 8'],...[1,2,3,4,5,6,7,8].map(n=>['w'+n,'الأسبوع '+n])];
+  dlg(`<h3>طباعة الدرجات</h3><p class="muted small">يُنزَّل ملف جاهز للطباعة لفصل ${esc(C().name)} في الفترة ${TN[curTerm()]}. الكشف الكامل يُطبع بالعرض.</p>
+  <label>ماذا تطبع؟<select id="gp_s">${opts.map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label>
+  <div class="row" style="margin-top:14px"><button class="btn pri" data-act="gPrintGo">تنزيل للطباعة</button><button class="btn ghost" data-act="close">إغلاق</button></div>`)}
+function saveHtml(nm,p,land){const css=[...document.styleSheets].flatMap(s=>{try{return [...s.cssRules].map(r=>r.cssText)}catch{return []}}).filter(t=>/\.paper|\.mgrid|\.pos|\.neg|\.scroll/.test(t)).join('\n');
+  save(nm.replace(/[\\/:*?"<>|]/g,'-')+'.html',`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${esc(nm)}</title><style>body{font-family:Tahoma,Arial,sans-serif;margin:0;padding:16px;background:#fff}${css}.pb{display:block;margin:0 auto 14px;padding:10px 24px;font:inherit;font-size:16px;cursor:pointer}@media print{.pb{display:none}body{padding:0}.paper{border:0;box-shadow:none;max-width:none;padding:0}@page{size:A4${land?' landscape':''};margin:10mm}}.paper.wide{max-width:none}.paper.wide table{font-size:12px}.paper.wide th,.paper.wide td{padding:3px 5px;text-align:center}.paper.wide td:nth-child(2){text-align:start;white-space:nowrap}.paper .gsx{border-inline-start:2px solid #6b4a33!important}.paper .tot{background:#f5f0e7;font-weight:700}</style></head><body><button class="pb" onclick="print()">طباعة</button>${p}</body></html>`)}
 function certHtml(nm,p){save(nm.replace(/[\\/:*?"<>|]/g,'-')+'.html',`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${esc(nm)}</title><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;700&family=Reem+Kufi:wght@600;700&display=swap" rel="stylesheet"><style>body{margin:0;padding:16px;background:#eee;-webkit-print-color-adjust:exact;print-color-adjust:exact}${CERT_CSS}.pb{display:block;margin:0 auto 14px;padding:10px 24px;font:inherit;font-size:16px;cursor:pointer}.hint{text-align:center;font-family:Tahoma;color:#555;margin:-6px 0 14px}@media print{.pb,.hint{display:none}body{padding:0;background:#fff}@page{size:A4 landscape;margin:0}}</style></head><body><button class="pb" onclick="print()">طباعة</button><p class="hint">عند الطباعة اختر الاتجاه الأفقي، وفعّل «رسومات الخلفية» ليظهر الإطار الملوّن.</p>${p}</body></html>`)}
 async function save(filename,data){if(!dl){toast('التنزيل غير متاح هنا');return}try{await dl.save({filename,data});toast('تم التنزيل')}catch(e){if(e?.code!=='declined')toast('تعذّر التنزيل')}}
 
